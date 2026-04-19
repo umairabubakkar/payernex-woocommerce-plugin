@@ -1,0 +1,12 @@
+# Copyright (C) 2026 PayerNex
+# This file is distributed under the MIT License.
+msgid ""
+msgstr ""
+"Project-Id-Version: PayerNex for WooCommerce 1.0.0\n"
+"Report-Msgid-Bugs-To: https://github.com/umairabubakkar/payernex-woocommerce-plugin/issues\n"
+"POT-Creation-Date: 2026-04-19T00:00:00+00:00\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: \n"
+"X-Domain: payernex-woocommerce\n"

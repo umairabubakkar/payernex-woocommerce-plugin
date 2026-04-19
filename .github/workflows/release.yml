@@ -1,0 +1,30 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build plugin zip
+        run: |
+          # Produce payernex-woocommerce.zip with a single top-level folder
+          # (WordPress extracts the zip as the slug directory).
+          zip -r payernex-woocommerce.zip payernex-woocommerce \
+            -x "*.DS_Store" "*/.DS_Store" "*.log" "*.git*"
+          ls -lh payernex-woocommerce.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: payernex-woocommerce.zip
+          generate_release_notes: true
