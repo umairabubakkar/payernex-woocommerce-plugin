@@ -115,23 +115,12 @@ class Payernex_Webhook {
             return;
         }
 
-        // 6. Amount-inflation protection — trust-cap at order_total + 1 USDT tolerance.
-        $orderTotal = (float) $order->get_total();
-        $tolerance  = 1.0; // USDT
-        if ($verifiedPaidAmount < $orderTotal * 0.99) {
-            $logger->warning('webhook: under-payment', [
-                'paid' => $verifiedPaidAmount,
-                'expected' => $orderTotal,
-            ]);
+        // 6. Is this payment enough for this order? Amounts are only compared in the same currency.
+        $problem = self::amount_problem($gw, $order, $ref, $verify);
+        if ($problem !== null) {
+            $logger->warning('webhook: under-payment', $problem + ['id' => $order_id, 'ref' => $ref]);
             self::respond(402, ['status' => 'underpaid']);
             return;
-        }
-        if ($verifiedPaidAmount > $orderTotal + $tolerance) {
-            $logger->warning('webhook: paid amount exceeds tolerance — capping to order total', [
-                'paid' => $verifiedPaidAmount,
-                'order_total' => $orderTotal,
-            ]);
-            $verifiedPaidAmount = $orderTotal;
         }
 
         // 7. Complete the payment. `payment_complete` is idempotent + handles virtual-vs-physical routing.
@@ -151,6 +140,70 @@ class Payernex_Webhook {
 
         $logger->info('webhook: order paid', ['id' => $order_id, 'tx' => $txId]);
         self::respond(200, ['status' => 'ok']);
+    }
+
+    /**
+     * The buyer can pay in a currency that is neither the store's nor USDT, so
+     * the paid amount says nothing until its currency is looked at.
+     *
+     *  1. The PayerNex order must have asked for what this WooCommerce order
+     *     costs. This stops a cheaper PayerNex order that names this order.
+     *  2. PayerNex reports `paid` only when the amount it asked for arrived, in
+     *     whichever currency the buyer used. Where the paid currency is one we
+     *     know the price in, that is checked here as well.
+     *
+     * @return array|null Details for the log, or null when the payment is enough.
+     */
+    private static function amount_problem(WC_Gateway_PayerNex $gw, WC_Order $order, $ref, array $verify) {
+        $total    = (float) $order->get_total();
+        $storeCur = strtoupper((string) $order->get_currency());
+        $asked    = isset($verify['amount']) ? (float) $verify['amount'] : 0.0;
+        $askedCur = isset($verify['currency']) ? strtoupper((string) $verify['currency']) : '';
+        $paid     = isset($verify['paid_amount']) ? (float) $verify['paid_amount'] : 0.0;
+        $paidCur  = isset($verify['paid_currency']) ? strtoupper((string) $verify['paid_currency']) : '';
+
+        // What we asked PayerNex for at checkout. The saved figure survives a
+        // later change of the conversion rate; it is of no use once the order
+        // total has changed, or for orders made before 1.0.1.
+        $saved     = $order->get_meta('_payernex_request');
+        $sameOrder = is_array($saved) && isset($saved['ref'], $saved['amount'], $saved['total'])
+            && $saved['ref'] === $ref && abs((float) $saved['total'] - $total) < 0.005;
+        if ($sameOrder) {
+            $price = (float) $saved['amount'];
+        } else {
+            try {
+                $price = round($gw->compute_usdt_amount($order), 2);
+            } catch (Exception $e) {
+                return ['reason' => $e->getMessage()];
+            }
+        }
+
+        if (!self::is_usd($askedCur) || $asked < $price * 0.99) {
+            return ['reason' => 'PayerNex order is for less than this order', 'asked' => $asked . ' ' . $askedCur, 'expected' => $price . ' USDT'];
+        }
+
+        // With a local amount, PayerNex prices some providers from it at its own
+        // rate, so their USD or USDT figure need not equal the one we sent.
+        $local = $sameOrder ? !empty($saved['local']) : $storeCur !== 'USD';
+        if (self::is_usd($paidCur) && !$local) {
+            // PayerNex accepts up to 10 cents less, for wallet withdrawal fees.
+            $due     = $asked;
+            $minimum = min($asked * 0.99, $asked - 0.10);
+        } elseif ($paidCur === $storeCur && $local) {
+            $due     = $total;
+            $minimum = $total * 0.99;
+        } else {
+            return null; // Only PayerNex knows the price it showed, and it has checked it.
+        }
+        if ($paid <= 0 || $paid + 0.000001 < $minimum) {
+            return ['reason' => 'paid less than asked', 'paid' => $paid . ' ' . $paidCur, 'expected' => $due . ' ' . $paidCur];
+        }
+        return null;
+    }
+
+    /** PayerNex treats USD, USDT and USDC as 1:1. */
+    private static function is_usd($currency) {
+        return in_array($currency, ['USD', 'USDT', 'USDC'], true);
     }
 
     /**

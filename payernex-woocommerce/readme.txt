@@ -6,7 +6,7 @@ Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 7.0
 WC tested up to: 9.5
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -67,6 +67,12 @@ The webhook endpoint is `/?wc-api=payernex_webhook`. WooCommerce excludes `wc-ap
 2. PayerNex appearing as a payment method at the WooCommerce checkout.
 
 == Changelog ==
+
+= 1.0.1 — 2026-12-24 =
+* Fixed: orders in a non-USD store stayed unpaid when the customer paid in USDT or by card, because the paid amount was compared with the order total without looking at the currency.
+* Fixed: a payment in a low-value currency could complete a USD order it was not made for.
+* The order note now shows the exact amount and currency the customer paid.
+* Changing the conversion rate no longer affects customers who are already at the payment page.
 
 = 1.0.0 — 2026-04-19 =
 * Initial release.

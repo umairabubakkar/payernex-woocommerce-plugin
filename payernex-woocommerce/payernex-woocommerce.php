@@ -3,7 +3,7 @@
  * Plugin Name:       PayerNex — Binance Pay C2C & USDT
  * Plugin URI:        https://github.com/umairabubakkar/payernex-woocommerce-plugin
  * Description:       Accept Binance Pay C2C, bank transfers, and TRC20/BEP20 USDT in WooCommerce via PayerNex. Non-custodial, zero monthly fees.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Author:            Umair Abubakkar
  * Author URI:        https://github.com/umairabubakkar
  * License:           MIT
@@ -21,7 +21,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PAYERNEX_WC_VERSION', '1.0.0');
+define('PAYERNEX_WC_VERSION', '1.0.1');
 define('PAYERNEX_WC_PATH', plugin_dir_path(__FILE__));
 define('PAYERNEX_WC_URL', plugin_dir_url(__FILE__));
 define('PAYERNEX_API_URL', 'https://payernex.com');

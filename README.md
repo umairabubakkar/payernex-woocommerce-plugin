@@ -86,7 +86,7 @@ Done — PayerNex is live on your WooCommerce store.
 | Customer redirected but sees "Invalid credentials" | Merchant Token in the plugin doesn't match the API Key in PayerNex. Copy fresh and save. |
 | Payment completed on PayerNex but WooCommerce order still "Pending" | The Webhook URL (Step 4) isn't pasted into your PayerNex gateway's **Callback / Webhook URL** field (Step 5). |
 | Webhook returns 401 | Webhook Secret doesn't match. Re-copy from PayerNex. |
-| WooCommerce log shows `under-payment` | Customer sent less than the order total. Verify exchange-rate settings. |
+| WooCommerce log shows `under-payment` | The payment does not cover this order. The log entry says what was expected. If your store is not in USD and the plugin is older than 1.0.1, update it: older versions report this for good USDT and card payments. |
 | Host uses aggressive page cache | Whitelist `/?wc-api=payernex_webhook` in your cache plugin. WooCommerce excludes `wc-api` URLs by default, but some full-page-cache stacks need it done manually. |
 
 Enable **Debug Log** in the gateway settings to see detailed entries under **WooCommerce → Status → Logs** (source: `payernex`).
@@ -100,7 +100,8 @@ Enable **Debug Log** in the gateway settings to see detailed entries under **Woo
 3. Customer pays via their chosen method on the PayerNex-hosted checkout.
 4. PayerNex POSTs a signed webhook (`X-Signature: <HMAC-SHA256 of body with your webhook secret>`) to `/?wc-api=payernex_webhook`.
 5. Plugin verifies the signature, then re-fetches the order status from `/api/v1/order/<ref>` to get the trusted paid amount.
-6. If status is `paid`, `$order->payment_complete($transaction_id)` is called. Idempotent — safe against webhook retries.
+6. The plugin checks that the PayerNex order was for this order's price, and compares the paid amount only when it is in a currency whose price it knows.
+7. If status is `paid`, `$order->payment_complete($transaction_id)` is called. Idempotent — safe against webhook retries.
 
 The plugin **never trusts the webhook's `paid_amount`** — it always re-verifies via the API to prevent amount-inflation attacks.
 

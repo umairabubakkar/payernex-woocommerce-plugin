@@ -237,6 +237,13 @@ class WC_Gateway_PayerNex extends WC_Payment_Gateway {
         }
 
         $order->update_meta_data('_payernex_order_ref', (string) $resp['order_ref']);
+        // What was asked for, so the webhook can check the payment against it.
+        $order->update_meta_data('_payernex_request', [
+            'ref'    => (string) $resp['order_ref'],
+            'amount' => $body['amount'],
+            'total'  => (float) $order->get_total(),
+            'local'  => isset($body['local_amount']),
+        ]);
         $order->update_status('pending', __('Awaiting PayerNex payment.', 'payernex-woocommerce'));
         $order->save();
 
